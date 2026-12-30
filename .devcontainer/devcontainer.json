@@ -1,0 +1,7 @@
+{
+  "name": "SkullAndRoses",
+  "image": "mcr.microsoft.com/devcontainers/python:3.14",
+  "customizations": {
+    "vscode": { "extensions": ["ms-python.python"] }
+  }
+}
