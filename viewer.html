@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skull &amp; Roses viewer</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --border: rgba(11,11,11,.10); --blue: #2a78d6; --red: #e34948; --mid: #f0efec;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #fff; --ink2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --border: rgba(255,255,255,.10); --blue: #3987e5; --red: #e66767; --mid: #383835;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { margin: 0 0 4px; font-size: 24px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+p.note { margin: 0 0 12px; color: var(--ink2); }
+section.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-top: 16px; }
+button, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; }
+button { cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+#drop { border: 2px dashed var(--grid); text-align: center; padding: 28px 16px; }
+#drop.over { border-color: var(--blue); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.tile b { display: block; font-size: 24px; font-weight: 600; }
+.tile span { color: var(--ink2); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--ink2); font-weight: 500; vertical-align: bottom; }
+th:first-child, td:first-child { text-align: left; }
+th.sort { cursor: pointer; }
+.track { position: relative; width: 100%; min-width: 220px; height: 16px; }
+.bar { position: absolute; left: 0; top: 2px; height: 12px; background: var(--blue); border-radius: 0 4px 4px 0; }
+.ci { position: absolute; top: 7px; height: 2px; background: var(--ink); }
+.par { position: absolute; top: -3px; width: 2px; height: 22px; background: var(--muted); }
+#heat td, #heat th { text-align: center; border: 2px solid var(--surface); min-width: 52px; }
+#heat td:first-child, #heat th:first-child { text-align: left; }
+.multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.multiples svg { display: block; width: 100%; height: auto; }
+svg text { fill: var(--muted); font-size: 10px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; box-shadow: 0 4px 14px rgba(0,0,0,.25); display: none; z-index: 9; white-space: pre; font-size: 12px; }
+.replay { display: grid; grid-template-columns: 260px 1fr; gap: 16px; }
+@media (max-width: 760px) { .replay { grid-template-columns: 1fr; } }
+#list { max-height: 560px; overflow-y: auto; }
+#list button { display: block; width: 100%; text-align: left; margin-bottom: 4px; }
+#list button.on, .chip.on { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+#list small, .seat small { color: var(--ink2); display: block; }
+.table { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 12px 0; }
+.seat { border: 1px solid var(--border); border-radius: 8px; padding: 10px; min-height: 116px; }
+.seat.acting { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+.seat.out { opacity: .4; }
+.seat strong { overflow-wrap: anywhere; }
+.discs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.disc { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; border: 2px solid var(--muted); }
+.disc.rose { border-color: var(--red); }
+.disc.skull { border-color: var(--ink); background: var(--mid); }
+.disc.hidden { border-style: dashed; opacity: .6; }
+.disc.flipped { border-width: 3px; box-shadow: 0 0 0 3px var(--blue); }
+#log { max-height: 150px; overflow-y: auto; color: var(--ink2); margin: 8px 0 0; padding-left: 20px; }
+pre { overflow-x: auto; background: var(--mid); padding: 8px; border-radius: 6px; font-size: 12px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🌹 Skull &amp; Roses 💀</h1>
+  <p class="note">Nothing is uploaded: files are read by your browser.</p>
+  <section class="card" id="drop">
+    <div class="row" style="justify-content:center">
+      <label>Open the <b>runs</b> folder <input type="file" id="folder" webkitdirectory></label>
+      <label>or one <b>games.jsonl</b> <input type="file" id="file" accept=".jsonl"></label>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <label id="runwrap" hidden>Run <select id="run"></select></label>
+      <span id="status">You can also drop a games.jsonl here.</span>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+    <div class="row" style="margin-top:16px">
+      <label>Table size <select id="size"></select></label>
+      <span style="color:var(--ink2)">applies to everything below</span>
+    </div>
+    <div class="tiles" id="tiles"></div>
+
+    <section class="card">
+      <h2>Standings</h2>
+      <p class="note">Ranked by win rate divided by par. Black line: 95% confidence interval. Grey tick: par, the average player's win rate at the same tables.</p>
+      <div class="scroll"><table id="standings"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Head to head</h2>
+      <p class="note">Of the shared games that either the row bot or the column bot won, the share the row bot won. Blue: row ahead. Red: column ahead.</p>
+      <div class="scroll"><table id="heat"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>How everyone plays</h2>
+      <p class="note">Click a heading to sort. Hover a heading for its meaning.</p>
+      <div class="scroll"><table id="behaviour"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Win rate as the run goes on</h2>
+      <p class="note">Each point is one twentieth of the games, in order. The grey line is par. A steady climb suggests a bot is learning.</p>
+      <div class="multiples" id="trend"></div>
+    </section>
+
+    <section class="card">
+      <h2>Replay</h2>
+      <div class="row">
+        <label>Bot <select id="fbot"></select></label>
+        <label>Result <select id="fres"><option value="">any</option><option value="won">won</option><option value="lost">lost</option></select></label>
+        <label><input type="checkbox" id="ffault"> with faults</label>
+        <label><input type="checkbox" id="peek" checked> show hidden discs</label>
+      </div>
+      <div class="replay" style="margin-top:12px">
+        <div>
+          <div class="row" style="margin-bottom:8px">
+            <button id="newer">‹</button><span id="page"></span><button id="older">›</button>
+            <button id="random">Random</button>
+          </div>
+          <div id="list"></div>
+        </div>
+        <div id="game"></div>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="tip"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const pct = x => x == null ? "-" : (100 * x).toFixed(1) + "%";
+const num = x => x == null ? "-" : x.toFixed(2);
+const ICON = {rose: "🌹", skull: "💀"};
+const PAGE = 30, BUCKETS = 20;
+
+let all = [], games = [], stats = {}, ranked = [];
+let filtered = [], page = 0, game = null, frames = [], frame = 0, timer = null;
+let sortKey = null, sortDir = -1, loadId = 0;
+
+// ---------------------------------------------------------------- loading
+
+async function load(file) {
+  const id = ++loadId;
+  const out = [];
+  let rest = "", bad = 0, bytes = 0;
+  const reader = file.stream().getReader(), decoder = new TextDecoder();
+  const add = line => {
+    if (!line.trim()) return;
+    try { out.push(JSON.parse(line)); } catch { bad++; }
+  };
+  for (;;) {
+    const {value, done} = await reader.read();
+    if (id !== loadId) return;
+    if (done) break;
+    bytes += value.length;
+    const lines = (rest + decoder.decode(value, {stream: true})).split("\n");
+    rest = lines.pop();
+    lines.forEach(add);
+    $("status").textContent = `Reading… ${Math.round(100 * bytes / file.size)}%`;
+  }
+  add(rest + decoder.decode());
+  if (!out.length) { $("status").textContent = "No games found in that file."; return; }
+  all = out;
+  $("status").textContent = `${out.length.toLocaleString()} games loaded` +
+    (bad ? `, ${bad} unreadable line(s) skipped (is the run still going?)` : "");
+  const sizes = [...new Set(all.map(g => g.players.length))].sort();
+  $("size").innerHTML = `<option value="">all</option>` + sizes.map(n => `<option value="${n}">${n} players</option>`).join("");
+  $("app").hidden = false;
+  refresh();
+}
+
+let runs = [];
+$("folder").onchange = e => {
+  // Feedback folders hold per-bot subsets; list the full runs first.
+  runs = [...e.target.files].filter(f => f.name === "games.jsonl")
+    .map(f => ({file: f, path: f.webkitRelativePath}))
+    .sort((a, b) => a.path.includes("/feedback/") - b.path.includes("/feedback/")
+      || b.path.localeCompare(a.path, undefined, {numeric: true}));
+  $("run").innerHTML = runs.map((r, i) => `<option value="${i}">${esc(r.path.replace(/\/games\.jsonl$/, ""))}</option>`).join("");
+  $("runwrap").hidden = !runs.length;
+  if (runs.length) load(runs[0].file);
+  else $("status").textContent = "No games.jsonl in that folder.";
+};
+$("run").onchange = e => load(runs[e.target.value].file);
+$("file").onchange = e => e.target.files[0] && load(e.target.files[0]);
+for (const type of ["dragover", "dragleave", "drop"]) {
+  $("drop").addEventListener(type, e => {
+    e.preventDefault();
+    $("drop").classList.toggle("over", type === "dragover");
+    if (type === "drop" && e.dataTransfer.files[0]) load(e.dataTransfer.files[0]);
+  });
+}
+
+// ---------------------------------------------------------------- statistics (mirrors skull/report.py)
+
+function collect(list) {
+  const s = {};
+  const get = name => s[name] ??= {name, c: {}, expected: 0, versus: {}, trend: Array.from({length: BUCKETS}, () => [0, 0, 0])};
+  const inc = (o, k, v = 1) => o[k] = (o[k] || 0) + v;
+  list.forEach((g, index) => {
+    const bucket = Math.floor(index * BUCKETS / list.length);
+    g.players.forEach((name, seat) => {
+      const b = get(name), won = g.winner === seat;
+      inc(b.c, "games");
+      b.expected += 1 / g.players.length;
+      const t = b.trend[bucket];
+      t[0] += won; t[1]++; t[2] += 1 / g.players.length;
+      if (won) { inc(b.c, "wins"); inc(b.c, "wins_" + g.win_by); }
+      else if (g.rounds.some(r => r.eliminated && r.challenger === seat)) inc(b.c, "eliminated");
+      g.players.forEach((other, o) => {
+        if (o === seat) return;
+        const v = b.versus[other] ??= {games: 0, wins: 0, lost: 0};
+        v.games++; v.wins += won; v.lost += g.winner === o;
+      });
+    });
+    for (const f of g.faults) inc(get(g.players[f.seat]).c, "faults");
+    for (const r of g.rounds) {
+      const stacks = {}, bidders = new Set(), bluffers = new Set();
+      let opened = false;
+      for (const [seat, a] of r.actions) {
+        const c = get(g.players[seat]).c;
+        if (a === "rose" || a === "skull") {
+          if (!stacks[seat] && r.has_skull?.[seat]) { inc(c, "couldSkull"); if (a === "skull") inc(c, "firstSkull"); }
+          (stacks[seat] ??= []).push(a);
+        } else if (a !== "pass") {
+          if (!opened) { opened = true; inc(c, "opens"); inc(c, "openTotal", a); }
+          bidders.add(seat);
+          if (stacks[seat]?.includes("skull")) bluffers.add(seat);
+        }
+      }
+      for (const seat in stacks) {
+        const c = get(g.players[seat]).c;
+        inc(c, "rounds");
+        inc(c, "placed", stacks[seat].length);
+        if (bidders.has(+seat)) inc(c, "bidRounds");
+        if (bluffers.has(+seat)) inc(c, "bluffRounds");
+      }
+      const me = r.challenger, owner = r.skull_owner;
+      const c = get(g.players[me]).c;
+      inc(c, "challenges");
+      if (r.success) inc(c, "challengeWins");
+      if (owner === me) inc(c, "ownSkull");
+      else if (owner != null) inc(get(g.players[owner]).c, "traps");
+    }
+  });
+  for (const b of Object.values(s)) {
+    const n = b.c.games;
+    b.win = (b.c.wins || 0) / n;
+    b.par = b.expected / n;
+    b.margin = 1.96 * Math.sqrt(b.win * (1 - b.win) / n);
+  }
+  return s;
+}
+
+const ratio = (b, part, whole) => b.c[whole] ? (b.c[part] || 0) / b.c[whole] : null;
+
+const COLUMNS = [
+  ["skull first", b => ratio(b, "firstSkull", "couldSkull"), pct, "First disc of the round was the skull, when the player still had it"],
+  ["discs placed", b => ratio(b, "placed", "rounds"), num, "Average discs placed per round"],
+  ["opening bid", b => ratio(b, "openTotal", "opens"), num, "Average size of the opening bid"],
+  ["bids", b => ratio(b, "bidRounds", "rounds"), pct, "Share of rounds with any bid"],
+  ["bluffs", b => ratio(b, "bluffRounds", "rounds"), pct, "Share of rounds with a bid while its own skull was in its stack"],
+  ["challenges", b => ratio(b, "challenges", "rounds"), pct, "Share of rounds as the challenger"],
+  ["challenge won", b => ratio(b, "challengeWins", "challenges"), pct, "Share of challenges won"],
+  ["own skull", b => ratio(b, "ownSkull", "challenges"), pct, "Share of challenges that hit its own skull"],
+  ["traps/game", b => ratio(b, "traps", "games"), num, "Opponents' challenges that ended on this bot's skull"],
+  ["faults", b => b.c.faults || 0, String, "Decisions that failed and were replaced"],
+];
+
+// ---------------------------------------------------------------- rendering
+
+function refresh() {
+  const size = +$("size").value;
+  games = size ? all.filter(g => g.players.length === size) : all;
+  stats = collect(games);
+  ranked = Object.values(stats).sort((a, b) => b.win / b.par - a.win / a.par);
+  renderTiles(); renderStandings(); renderHeat(); renderBehaviour(); renderTrend();
+  const keep = $("fbot").value;
+  $("fbot").innerHTML = `<option value="">any</option>` + ranked.map(b => `<option>${esc(b.name)}</option>`).join("");
+  $("fbot").value = stats[keep] ? keep : "";
+  applyFilter();
+}
+
+function renderTiles() {
+  const rounds = games.reduce((n, g) => n + g.rounds.length, 0);
+  const faults = games.reduce((n, g) => n + g.faults.length, 0);
+  const tiles = [
+    [games.length.toLocaleString(), "games"],
+    [Object.keys(stats).length, "bots"],
+    [(rounds / games.length).toFixed(1), "rounds per game"],
+    [faults.toLocaleString(), faults ? "⚠ faulted decisions" : "faulted decisions"],
+  ];
+  $("tiles").innerHTML = tiles.map(([v, label]) => `<div class="tile"><b>${v}</b><span>${label}</span></div>`).join("");
+}
+
+function renderStandings() {
+  const max = Math.max(...ranked.map(b => Math.max(b.win + b.margin, b.par)), .01) * 1.05;
+  const x = v => (100 * v / max).toFixed(2) + "%";
+  $("standings").innerHTML = `<tr><th>bot</th><th style="width:100%"></th><th>win rate</th><th>±</th><th>par</th><th>games</th><th>by points</th><th>eliminated</th></tr>` +
+    ranked.map((b, i) => `<tr data-tip="${esc(`${b.name}\nwin rate ${pct(b.win)} ± ${(100 * b.margin).toFixed(1)}\npar ${pct(b.par)}\n${b.c.wins || 0} of ${b.c.games} games`)}">
+      <td>${i + 1}. ${esc(b.name)}</td>
+      <td><div class="track"><div class="bar" style="width:${x(b.win)}"></div>
+        <div class="ci" style="left:${x(Math.max(0, b.win - b.margin))};width:${x(Math.min(2 * b.margin, b.win + b.margin))}"></div>
+        <div class="par" style="left:${x(b.par)}"></div></div></td>
+      <td>${pct(b.win)}</td><td>${(100 * b.margin).toFixed(1)}</td><td>${pct(b.par)}</td><td>${b.c.games}</td>
+      <td>${pct(ratio(b, "wins_points", "wins"))}</td><td>${pct(ratio(b, "eliminated", "games"))}</td></tr>`).join("");
+}
+
+function renderHeat() {
+  const names = ranked.map(b => b.name);
+  let html = `<tr><th></th>${names.map((n, i) => `<th title="${esc(n)}">${i + 1}</th>`).join("")}</tr>`;
+  names.forEach((row, i) => {
+    html += `<tr><td>${i + 1}. ${esc(row)}</td>` + names.map(col => {
+      const v = stats[row].versus[col];
+      if (!v || !(v.wins + v.lost)) return `<td style="color:var(--muted)">–</td>`;
+      const share = v.wins / (v.wins + v.lost);
+      const strength = Math.round(Math.min(1, Math.abs(share - .5) * 2.5) * 55);
+      const tip = `${row} vs ${col}\n${v.games} shared games\n${row} won ${pct(v.wins / v.games)}\n${col} won ${pct(v.lost / v.games)}`;
+      return `<td data-tip="${esc(tip)}" style="background:color-mix(in srgb, var(${share >= .5 ? "--blue" : "--red"}) ${strength}%, var(--mid))">${Math.round(100 * share)}%</td>`;
+    }).join("") + `</tr>`;
+  });
+  $("heat").innerHTML = html;
+}
+
+function renderBehaviour() {
+  const rows = [...ranked];
+  if (sortKey !== null) rows.sort((a, b) => sortDir * ((COLUMNS[sortKey][1](a) ?? -1) - (COLUMNS[sortKey][1](b) ?? -1)));
+  $("behaviour").innerHTML = `<tr><th>bot</th>${COLUMNS.map(([label, , , help], i) =>
+    `<th class="sort" data-col="${i}" title="${esc(help)}">${label}${sortKey === i ? (sortDir < 0 ? " ▼" : " ▲") : ""}</th>`).join("")}</tr>` +
+    rows.map(b => `<tr><td>${esc(b.name)}</td>${COLUMNS.map(([, get, fmt]) => `<td>${fmt(get(b))}</td>`).join("")}</tr>`).join("");
+}
+$("behaviour").onclick = e => {
+  const th = e.target.closest("th[data-col]");
+  if (!th) return;
+  const i = +th.dataset.col;
+  sortDir = sortKey === i ? -sortDir : -1;
+  sortKey = i;
+  renderBehaviour();
+};
+
+function renderTrend() {
+  const W = 260, H = 120, L = 30, R = 6, T = 8, B = 8;
+  // One shared scale, so the panels can be compared.
+  const max = Math.max(...ranked.flatMap(b => b.trend.map(([w, n, p]) => n ? Math.max(w / n, p / n) : 0)), .1);
+  const top = Math.min(1, Math.ceil(max * 10) / 10);
+  const x = i => L + (W - L - R) * i / (BUCKETS - 1);
+  const y = v => T + (H - T - B) * (1 - v / top);
+  $("trend").innerHTML = ranked.map(b => {
+    const pts = b.trend.map(([w, n, p], i) => n ? {i, v: w / n, par: p / n, n} : null).filter(Boolean);
+    const line = key => pts.map((p, k) => `${k ? "L" : "M"}${x(p.i).toFixed(1)},${y(p[key]).toFixed(1)}`).join("");
+    const grid = [0, top / 2, top].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
+      <text x="${L - 4}" y="${y(v) + 3}" text-anchor="end">${Math.round(v * 100)}%</text>`).join("");
+    const hits = pts.map(p => `<rect x="${x(p.i) - (W - L - R) / BUCKETS / 2}" y="0" width="${(W - L - R) / BUCKETS}" height="${H}" fill="transparent"
+      data-tip="${esc(`${b.name}\npart ${p.i + 1} of ${BUCKETS}: ${pct(p.v)}\n${p.n} games, par ${pct(p.par)}`)}"/>`).join("");
+    return `<div><div>${esc(b.name)}</div><svg viewBox="0 0 ${W} ${H}">${grid}
+      <path d="${line("par")}" fill="none" stroke="var(--muted)" stroke-width="1.5"/>
+      <path d="${line("v")}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round"/>${hits}</svg></div>`;
+  }).join("");
+}
+
+// ---------------------------------------------------------------- replay
+
+function applyFilter() {
+  const bot = $("fbot").value, res = $("fres").value, faulty = $("ffault").checked;
+  $("fres").disabled = !bot;
+  filtered = games.filter(g => {
+    const seat = g.players.indexOf(bot);
+    if (bot && (seat < 0 || (res && (g.winner === seat) !== (res === "won")))) return false;
+    return !faulty || g.faults.some(f => !bot || f.seat === seat);
+  });
+  page = 0;
+  renderList();
+  openGame(filtered[0] ?? null);
+}
+
+function renderList() {
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  $("page").textContent = `${page + 1} / ${pages}`;
+  $("newer").disabled = page === 0;
+  $("older").disabled = page >= pages - 1;
+  $("list").innerHTML = filtered.slice(page * PAGE, (page + 1) * PAGE).map((g, i) =>
+    `<button data-i="${page * PAGE + i}" class="${g === game ? "on" : ""}">Game ${g.game} · ${g.players.length}p · ${g.rounds.length} rounds${g.faults.length ? " ⚠" : ""}
+      <small>won by ${esc(g.players[g.winner])}</small></button>`).join("") || "No games match.";
+}
+$("newer").onclick = () => { page--; renderList(); };
+$("older").onclick = () => { page++; renderList(); };
+$("random").onclick = () => {
+  if (!filtered.length) return;
+  const i = Math.floor(Math.random() * filtered.length);
+  page = Math.floor(i / PAGE);
+  openGame(filtered[i]);
+};
+$("list").onclick = e => {
+  const b = e.target.closest("button[data-i]");
+  if (b) openGame(filtered[+b.dataset.i]);
+};
+
+/** Every state of the table, one per thing that happened. */
+function buildFrames(g) {
+  const out = [], name = s => g.players[s];
+  g.rounds.forEach((r, ri) => {
+    const st = {
+      ri, discs: [...r.discs], points: [...r.points], stacks: g.players.map(() => []),
+      flipped: g.players.map(() => 0), passed: new Set(), bid: 0, bidder: null, acting: null, done: false,
+    };
+    const log = [];
+    const push = (text, acting = null) => {
+      log.push(text);
+      out.push({...structuredClone(st), acting, log: [...log]});
+    };
+    const first = r.discs.filter(d => d > 0).length;
+    for (const [seat, a] of r.actions.slice(0, first)) st.stacks[seat].push(a);
+    push(`Round ${ri + 1}: everyone places a first disc. ${name(r.starter)} starts.`);
+    for (const [seat, a] of r.actions.slice(first)) {
+      if (a === "rose" || a === "skull") {
+        st.stacks[seat].push(a);
+        push(`${name(seat)} adds a ${$("peek").checked ? a : "disc"}.`, seat);
+      } else if (a === "pass") {
+        st.passed.add(seat);
+        push(`${name(seat)} passes.`, seat);
+      } else {
+        const verb = st.bid ? "raises to" : "opens the bidding at";
+        st.bid = a; st.bidder = seat;
+        push(`${name(seat)} ${verb} ${a}.`, seat);
+      }
+    }
+    r.flips.forEach(([seat, disc], i) => {
+      st.flipped[seat]++;
+      push(`Flip ${i + 1}: ${name(seat)}'s disc is a ${disc}.`, seat);
+    });
+    st.done = true;
+    const me = r.challenger;
+    if (r.success) {
+      st.points[me]++;
+      push(`✔ ${name(me)} made ${r.bid} and scores a point.`, me);
+    } else {
+      st.discs[me]--;
+      push(`✘ ${name(me)} hit ${r.skull_owner === me ? "their own" : name(r.skull_owner) + "'s"} skull and loses a ${r.lost ?? "disc"}${r.eliminated ? " and is out" : ""}.`, me);
+    }
+  });
+  return out;
+}
+
+function openGame(g) {
+  stop();
+  game = g;
+  frames = g ? buildFrames(g) : [];
+  frame = 0;
+  renderList();
+  renderGame();
+}
+
+function renderGame() {
+  if (!game) { $("game").innerHTML = ""; return; }
+  const f = frames[frame], peek = $("peek").checked;
+  const seats = game.players.map((name, s) => {
+    const stack = f.stacks[s];
+    const discs = stack.map((d, i) => {
+      const flipped = i >= stack.length - f.flipped[s];
+      const shown = peek || flipped;
+      return `<div class="disc ${shown ? d : "hidden"} ${flipped ? "flipped" : ""}" title="${shown ? d : "face down"}${flipped ? ", flipped" : ""}">${shown ? ICON[d] : "?"}</div>`;
+    }).join("");
+    const out = !f.discs[s] && !stack.length;
+    const tags = [f.bidder === s ? `<b>bid ${f.bid}</b>` : "", f.passed.has(s) ? "passed" : "", out ? "eliminated" : ""].filter(Boolean).join(" · ");
+    const fault = game.faults.some(x => x.seat === s && x.round === f.ri + 1) ? " ⚠" : "";
+    return `<div class="seat ${f.acting === s ? "acting" : ""} ${out ? "out" : ""}">
+      <strong>${s}. ${esc(name)}${f.done && frame === frames.length - 1 && game.winner === s ? " 🏆" : ""}${fault}</strong>
+      <small>${"★".repeat(f.points[s])}${"☆".repeat(Math.max(0, 2 - f.points[s]))} · ${f.discs[s]} discs ${tags ? "· " + tags : ""}</small>
+      <div class="discs">${discs}</div></div>`;
+  }).join("");
+  const rounds = game.rounds.map((r, i) =>
+    `<button class="chip ${i === f.ri ? "on" : ""}" data-round="${i}">${i + 1} ${r.success ? "✔" : "✘"}</button>`).join("");
+  const faults = game.faults.filter(x => x.round === f.ri + 1).map(x =>
+    `<pre>⚠ ${esc(game.players[x.seat])} in ${esc(x.phase)}\n${esc(x.error)}</pre>`).join("");
+  $("game").innerHTML = `
+    <div class="row"><b>Game ${game.game}</b><span>won by ${esc(game.players[game.winner])} (${esc(game.win_by.replace("_", " "))})</span></div>
+    <div class="row" style="gap:4px;margin-top:8px">Round ${rounds}</div>
+    <div class="table">${seats}</div>
+    <div class="row">
+      <button data-do="first">⏮</button><button data-do="prev">◀</button>
+      <button data-do="play">${timer ? "⏸ Pause" : "▶ Play"}</button>
+      <button data-do="next">▶▏</button><span>step ${frame + 1} / ${frames.length}</span>
+    </div>
+    <ol id="log">${f.log.map(t => `<li>${esc(t)}</li>`).join("")}</ol>${faults}`;
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function step(to) {
+  frame = Math.max(0, Math.min(frames.length - 1, to));
+  if (frame === frames.length - 1) stop();
+  renderGame();
+}
+function stop() { clearInterval(timer); timer = null; }
+
+$("game").onclick = e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.round !== undefined) return step(frames.findIndex(f => f.ri === +b.dataset.round));
+  const action = b.dataset.do;
+  if (action === "play") {
+    if (timer) { stop(); return renderGame(); }
+    if (frame === frames.length - 1) frame = 0;
+    timer = setInterval(() => step(frame + 1), 700);
+    return renderGame();
+  }
+  stop();
+  step(action === "first" ? 0 : frame + (action === "next" ? 1 : -1));
+};
+document.addEventListener("keydown", e => {
+  if (!game || /INPUT|SELECT/.test(e.target.tagName) || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  e.preventDefault();
+  stop();
+  step(frame + (e.key === "ArrowRight" ? 1 : -1));
+});
+
+$("size").onchange = refresh;
+for (const id of ["fbot", "fres", "ffault"]) $(id).onchange = applyFilter;
+$("peek").onchange = () => { const at = frame; frames = game ? buildFrames(game) : []; frame = at; renderGame(); };
+
+document.addEventListener("mousemove", e => {
+  const target = e.target.closest?.("[data-tip]"), tip = $("tip");
+  if (!target) { tip.style.display = "none"; return; }
+  tip.textContent = target.dataset.tip;
+  tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px";
+});
+</script>
+</body>
+</html>
