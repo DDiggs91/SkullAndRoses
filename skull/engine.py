@@ -1,7 +1,8 @@
 """Rules of Skull & Roses. Knows nothing about processes, files or tournaments.
 
 A player is any object with `decide(phase, view, history)` that returns an
-action or raises BotFault. The rules here must match AGENT_BRIEF.md.
+action or raises BotFault. It is also called once when the game ends, with
+phase "game_over" and no legal actions; the answer is ignored. The rules here must match AGENT_BRIEF.md.
 """
 
 ROSE, SKULL, PASS = "rose", "skull", "pass"
@@ -65,7 +66,18 @@ class _Game:
                 winner, win_by = alive[0], "last_standing"
             else:
                 continue
+            self._game_over(winner, win_by)
             return {"winner": winner, "win_by": win_by, "faults": self.faults, "rounds": self.rounds}
+
+    def _game_over(self, winner, win_by):
+        """Show every seat, eliminated ones too, how the game ended."""
+        for seat, player in enumerate(self.players):
+            view = self._view(seat, "game_over", [])
+            view.update(round=len(self.rounds), winner=winner, win_by=win_by)
+            try:
+                player.decide("game_over", view, self.history)
+            except BotFault as fault:
+                self._record(seat, len(self.rounds), "game_over", fault)
 
     # -- one round ---------------------------------------------------------
 
@@ -207,8 +219,9 @@ class _Game:
                 return action
             raise BotFault(f"illegal action {action!r}; legal: {legal}")
         except BotFault as fault:
-            if fault.record:
-                self.faults.append(
-                    {"seat": seat, "round": len(self.rounds) + 1, "phase": phase, "error": str(fault)}
-                )
+            self._record(seat, len(self.rounds) + 1, phase, fault)
             return legal[0]
+
+    def _record(self, seat, round_number, phase, fault):
+        if fault.record:
+            self.faults.append({"seat": seat, "round": round_number, "phase": phase, "error": str(fault)})

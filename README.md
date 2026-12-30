@@ -27,8 +27,9 @@ Win rates always add up to 100%, so if everyone improves, the standings barely m
 Keeping old generations in the pool is what makes improvement visible.
 
 Useful options: `--games 10000`, `--table 3 4 5 6` (rotate through table sizes), `--seed`,
-`--workers`. The same seed replays the same games, as long as no bot runs short of time or
-uses unseeded randomness.
+`--workers`. The same seed replays the same games, as long as no bot runs short of time,
+uses unseeded randomness or learns between games. Bots may learn as they play, and what each
+copy of a bot sees depends on how games are split between workers.
 
 ## What agents get back
 

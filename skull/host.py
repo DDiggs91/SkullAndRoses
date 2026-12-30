@@ -65,7 +65,11 @@ def _serve(path, conn):
                 view = message["view"]
                 history.extend(message["rounds"])
                 view["history"] = history
-                reply({"ok": getattr(bot, view["phase"])(view)})
+                if view["phase"] == "game_over":  # optional, and its answer is unused
+                    getattr(bot, "game_over", lambda view: None)(view)
+                    reply({"ok": None})
+                else:
+                    reply({"ok": getattr(bot, view["phase"])(view)})
         except BaseException:
             reply({"error": _error()})
 

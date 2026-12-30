@@ -277,7 +277,8 @@ games = [json.loads(line) for line in open("games.jsonl", encoding="utf-8")]
 
 Each game has `game` (id), `players` (bot names by seat), `winner` (seat), `win_by`
 (`"points"` or `"last_standing"`), `faults`, and `rounds`. Rounds have the same format
-as `view["history"]` in the brief, but with the hidden information included:
+as `view["history"]` in the brief, but with the hidden information included. `faults` lists only
+your own.
 
 - placements in `actions` are `"rose"` or `"skull"` instead of `"place"`
 - `has_skull`: by seat, whether the player still owned its skull when the round began
@@ -302,9 +303,11 @@ def write_reports(games_path, bots, out):
         files[name] = open(folders[name] / "games.jsonl", "w", encoding="utf-8", newline="\n")
         samples[name] = {True: _Reservoir(REPLAY_WINS, name), False: _Reservoir(REPLAY_LOSSES, name)}
     try:
-        for line, game in read():
+        for _, game in read():
             for seat, name in enumerate(game["players"]):
-                files[name].write(line)
+                # Fault messages quote the bot's source, so each bot only gets its own.
+                own = {**game, "faults": [f for f in game["faults"] if f["seat"] == seat]}
+                files[name].write(json.dumps(own, separators=(",", ":")) + "\n")
                 samples[name][game["winner"] == seat].offer(game)
     finally:
         for f in files.values():

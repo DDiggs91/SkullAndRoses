@@ -53,10 +53,17 @@ class Bot:
     def bid(self, view: dict) -> str | int: ...     # a higher int, or "pass"
     def flip(self, view: dict) -> int: ...          # seat whose top disc to flip; your own are automatic
     def discard(self, view: dict) -> str: ...       # after hitting your own skull: "rose" or "skull"
+    def game_over(self, view: dict) -> None: ...    # optional: the game has ended
 ```
 
-All five methods are required. A new `Bot` is created for every game. `view["legal"]`
-always lists every action you may return.
+The first five methods are required. A new `Bot` is created for every game. `view["legal"]`
+lists every action you may return.
+
+`game_over` is called once when the game ends, even if you were eliminated earlier. Its
+`view["history"]` holds every round, including the last one, and the view also has
+`winner` (a seat) and `win_by` (`"points"` or `"last_standing"`). The other keys show the
+table as the last round ended, `view["legal"]` is empty and anything you return is
+ignored. It counts against your time like any other call.
 
 ### The view
 
@@ -115,8 +122,16 @@ Each entry in `history` looks like this:
   always the same bot. The same player in a later group, such as `gen2/alice` after
   `gen1/alice`, is a newer version by the same author. You may play differently against
   different opponents, but your bot must also cope with names it has never seen.
-- **Do not carry information between games** while the tournament runs. Anything you know
-  about an opponent beforehand has to be written into your file.
+- **You may learn as you play.** Module-level and class variables survive from one game to
+  the next, so your bot can build up knowledge of its opponents during a tournament. Note:
+  - The tournament runs several copies of your bot in parallel. Each plays only some of the
+    games, and they share nothing.
+  - A crash or running out of time restarts that copy, and it forgets everything.
+  - The round that ends a game, and anything after your elimination, reaches you only
+    through `game_over`.
+  - Learning counts against your 1 second per game.
+  - Nothing is kept from one tournament to the next, so anything you know beforehand has to
+    be written into your file.
 - **Randomness:** use `random.Random(seed)` with the seed you are given, so games can be replayed.
 - Anything you print is thrown away.
 

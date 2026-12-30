@@ -18,7 +18,7 @@ class Scripted:
             if isinstance(action, Exception):
                 raise action
             return action
-        return view["legal"][0]
+        return view["legal"][0] if view["legal"] else None
 
 
 class RandomPlayer:
@@ -26,7 +26,7 @@ class RandomPlayer:
         self.rng = random.Random(seed)
 
     def decide(self, phase, view, history):
-        return self.rng.choice(view["legal"])
+        return self.rng.choice(view["legal"]) if view["legal"] else None
 
 
 class Starter0(random.Random):
@@ -112,6 +112,19 @@ class InformationTest(unittest.TestCase):
             for view in p.views:
                 if view["phase"] == "place":
                     self.assertEqual((view["actions"], sum(view["stacks"])), ([], 0))
+
+
+class GameOverTest(unittest.TestCase):
+    def test_every_seat_sees_how_the_game_ended(self):
+        players = [Scripted(act=[1, 1]), Scripted(), Scripted()]
+        game = play(*players)
+        for seat, player in enumerate(players):
+            view = player.views[-1]
+            self.assertEqual((view["phase"], view["me"], view["legal"]), ("game_over", seat, []))
+            self.assertEqual((view["winner"], view["win_by"], view["round"]), (0, "points", 2))
+            self.assertEqual((view["points"], len(view["history"])), ([2, 0, 0], 2))
+            self.assertFalse({"lost", "has_skull"} & view["history"][-1].keys())
+        self.assertEqual(game["faults"], [])
 
 
 class FaultTest(unittest.TestCase):
